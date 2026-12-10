@@ -12,13 +12,19 @@ CREATE OR REPLACE PACKAGE gestion_hotelera AS
     PROCEDURE mostrar_no_molestar(p_salida OUT SYS_REFCURSOR);
     PROCEDURE calcular_total_servicios(p_reserva_id IN NUMBER, p_total OUT NUMBER);
     PROCEDURE buscar_huespedes_con_balcon(p_salida OUT SYS_REFCURSOR);
-
     PROCEDURE agregar_habitacion (
         p_habitacion_id     IN NUMBER,
         p_numero_habitacion IN NUMBER,
         p_tipo_habitacion   IN NUMBER,
         p_limpieza_id       IN NUMBER
     );
+    PROCEDURE listar_reservaciones(p_salida OUT SYS_REFCURSOR);
+    PROCEDURE listar_habitaciones(p_salida OUT SYS_REFCURSOR);
+    PROCEDURE listar_servicios_extras(p_salida OUT SYS_REFCURSOR);
+    PROCEDURE listar_tipos_habitacion(p_salida OUT SYS_REFCURSOR);
+    PROCEDURE listar_registros_limpieza(p_salida OUT SYS_REFCURSOR);
+    PROCEDURE listar_estado_triggers(p_salida OUT SYS_REFCURSOR);
+    
 END gestion_hotelera;
 /
 
@@ -202,6 +208,62 @@ CREATE OR REPLACE PACKAGE BODY gestion_hotelera AS
             p_numero_habitacion, 'Disponible'
         );
     END agregar_habitacion;
+    
+    PROCEDURE listar_reservaciones(p_salida OUT SYS_REFCURSOR) IS
+    BEGIN
+        OPEN p_salida FOR
+            SELECT r.reserva_id, h.numero_habitacion, r.cantidad_personas,
+                   TO_CHAR(r.check_in, 'YYYY-MM-DD') AS entrada,
+                   TO_CHAR(r.check_out, 'YYYY-MM-DD') AS salida,
+                   r.tarifa_noche, r.estado_reserva
+            FROM reservacion r
+            LEFT JOIN habitaciones h ON h.habitacion_id = r.habitacion_id
+            ORDER BY r.reserva_id;
+    END listar_reservaciones;
+
+    PROCEDURE listar_habitaciones(p_salida OUT SYS_REFCURSOR) IS
+    BEGIN
+        OPEN p_salida FOR
+            SELECT h.habitacion_id, h.numero_habitacion, t.tipo_habitacion,
+                   t.tarifa, t.capacidad, h.estado_habitacion
+            FROM habitaciones h
+            JOIN tipoHabitacion t ON t.tipo_habitacion_id = h.tipo_habitacion_id
+            ORDER BY h.numero_habitacion;
+    END listar_habitaciones;
+
+    PROCEDURE listar_servicios_extras(p_salida OUT SYS_REFCURSOR) IS
+    BEGIN
+        OPEN p_salida FOR
+            SELECT servicio_id, nombre_servicio, precio_servicio, descripcion_servicio
+            FROM serviciosExtras
+            ORDER BY servicio_id;
+    END listar_servicios_extras;
+
+    PROCEDURE listar_tipos_habitacion(p_salida OUT SYS_REFCURSOR) IS
+    BEGIN
+        OPEN p_salida FOR
+            SELECT tipo_habitacion_id, tipo_habitacion, capacidad, tarifa
+            FROM tipoHabitacion
+            ORDER BY tipo_habitacion;
+    END listar_tipos_habitacion;
+
+    PROCEDURE listar_registros_limpieza(p_salida OUT SYS_REFCURSOR) IS
+    BEGIN
+        OPEN p_salida FOR
+            SELECT limpieza_id, estado_limpieza
+            FROM limpieza
+            ORDER BY limpieza_id;
+    END listar_registros_limpieza;
+
+    PROCEDURE listar_estado_triggers(p_salida OUT SYS_REFCURSOR) IS
+    BEGIN
+        OPEN p_salida FOR
+            SELECT t.trigger_name, t.status AS estado_trigger, o.status AS estado_objeto
+            FROM user_triggers t
+            JOIN user_objects o ON o.object_name = t.trigger_name AND o.object_type = 'TRIGGER'
+            WHERE t.table_name IN ('USUARIO', 'RESERVACION', 'HABITACIONES', 'SERVICIOSEXTRAS', 'PAGOS', 'LIMPIEZA')
+            ORDER BY t.trigger_name;
+    END listar_estado_triggers;
 END gestion_hotelera;
 /
 SHOW ERRORS PACKAGE gestion_hotelera
@@ -216,6 +278,7 @@ VARIABLE habitaciones_no_molestar REFCURSOR
 EXEC gestion_hotelera.mostrar_no_molestar(:habitaciones_no_molestar)
 PRINT habitaciones_no_molestar
 
+SELECT * FROM habitaciones
 -- Triggers
 -- Se usa una secuencia para incrementar la ID del trigger
 DECLARE

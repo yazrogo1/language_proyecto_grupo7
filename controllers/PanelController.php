@@ -134,10 +134,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($_POST['accion'] ?? '')
     }
 }
 
-$tiposHabitacion = consultarPanel('SELECT tipo_habitacion_id, tipo_habitacion, capacidad, tarifa
-    FROM tipoHabitacion ORDER BY tipo_habitacion');
-$registrosLimpieza = consultarPanel('SELECT limpieza_id, estado_limpieza
-    FROM limpieza ORDER BY limpieza_id');
+$tiposHabitacion = consultarPanel('BEGIN gestion_hotelera.listar_tipos_habitacion(:salida); END;', [], true);
+$registrosLimpieza = consultarPanel('BEGIN gestion_hotelera.listar_registros_limpieza(:salida); END;', [], true);
 
 $capacidad = null;
 
@@ -154,15 +152,9 @@ if (isset($_GET['capacidad'])) {
     }
 }
 
-$reservasSql = "SELECT r.reserva_id, h.numero_habitacion, r.cantidad_personas,
-    TO_CHAR(r.check_in, 'YYYY-MM-DD') AS entrada, TO_CHAR(r.check_out, 'YYYY-MM-DD') AS salida,
-    r.tarifa_noche, r.estado_reserva
-    FROM reservacion r LEFT JOIN habitaciones h ON h.habitacion_id = r.habitacion_id";
-$reservas = consultarPanel($reservasSql . ' ORDER BY r.reserva_id');
-$pendientes = consultarPanel($reservasSql . " WHERE r.estado_reserva = 'En aprobacion' ORDER BY r.reserva_id");
-$habitaciones = consultarPanel('SELECT h.habitacion_id, h.numero_habitacion, t.tipo_habitacion,
-    t.tarifa, t.capacidad, h.estado_habitacion FROM habitaciones h
-    JOIN tipoHabitacion t ON t.tipo_habitacion_id = h.tipo_habitacion_id ORDER BY h.numero_habitacion');
+$reservas = consultarPanel('BEGIN gestion_hotelera.listar_reservaciones(:salida); END;', [], true);
+$pendientes = consultarPanel('BEGIN gestion_hotelera.mostrar_reservas_pendientes(:salida); END;', [], true);
+$habitaciones = consultarPanel('BEGIN gestion_hotelera.listar_habitaciones(:salida); END;', [], true);
 $disponibles = consultarPanel('BEGIN gestion_hotelera.mostrar_habitacion_disp(:salida); END;', [], true);
 $noMolestar = consultarPanel('BEGIN gestion_hotelera.mostrar_no_molestar(:salida); END;', [], true);
 $balcones = consultarPanel('BEGIN gestion_hotelera.buscar_huespedes_con_balcon(:salida); END;', [], true);
@@ -171,13 +163,8 @@ $porCapacidad = $capacidad === null ? null : consultarPanel(
     ['capacidad' => $capacidad],
     true
 );
-$servicios = consultarPanel('SELECT servicio_id, nombre_servicio, precio_servicio, descripcion_servicio
-    FROM serviciosExtras ORDER BY servicio_id');
-$telefonos = consultarPanel("SELECT usuario_id, nombre_usuario, apellido_usuario, telefono FROM usuario
-    WHERE REGEXP_LIKE(telefono, '^[0-9]{4}-[0-9]{4}$', 'c') ORDER BY usuario_id");
-$triggers = consultarPanel("SELECT t.trigger_name, t.status AS estado_trigger, o.status AS estado_objeto
-    FROM user_triggers t JOIN user_objects o ON o.object_name = t.trigger_name AND o.object_type = 'TRIGGER'
-    WHERE t.table_name IN ('USUARIO', 'RESERVACION', 'HABITACIONES', 'SERVICIOSEXTRAS', 'PAGOS', 'LIMPIEZA')
-    ORDER BY t.trigger_name");
+$servicios = consultarPanel('BEGIN gestion_hotelera.listar_servicios_extras(:salida); END;', [], true);
+$telefonos = consultarPanel('BEGIN gestion_hotelera.mostrar_telefonos_validos(:salida); END;', [], true);
+$triggers = consultarPanel('BEGIN gestion_hotelera.listar_estado_triggers(:salida); END;', [], true);
 
 oci_close($conexion);
