@@ -1,0 +1,9 @@
+# Carpeta y archivos de Oracle Wallet
+config/wallet/
+*.sso
+*.p12
+*.jks
+*.pem
+tnsnames.ora
+sqlnet.ora
+ewallet.*
