@@ -2,7 +2,7 @@
 
 require_once __DIR__ . '/../config/conexion.php';
 
-function ejecutarPanel($sql, $variables = [], $cursor = false)
+function ejecutarPanel($sql, $variables = [], $cursor = false, $escritura = false)
 {
     global $conexion;
     $stmt = @oci_parse($conexion, $sql);
@@ -30,6 +30,10 @@ function ejecutarPanel($sql, $variables = [], $cursor = false)
         }
         if ($salida && !@oci_execute($salida, OCI_NO_AUTO_COMMIT)) {
             throw new RuntimeException(oci_error($salida)['message']);
+        }
+
+        if ($escritura) {
+            return oci_num_rows($stmt);
         }
 
         $filas = [];
@@ -60,7 +64,81 @@ function consultarPanel($sql, $datos = [], $cursor = false)
     }
 }
 
-$mensaje = null;
+function enteroHabitacion($valor)
+{
+    return is_string($valor)
+        ? filter_var($valor, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+        : false;
+}
+
+function guardarHabitacion($datos)
+{
+    global $conexion;
+
+    try {
+        ejecutarPanel(
+            'BEGIN gestion_hotelera.agregar_habitacion(:id, :numero, :tipo, :limpieza); END;',
+            $datos,
+            false,
+            true
+        );
+
+        if (!@oci_commit($conexion)) {
+            throw new RuntimeException(oci_error($conexion)['message']);
+        }
+    } catch (Throwable $error) {
+        oci_rollback($conexion);
+        throw $error;
+    }
+}
+
+$mensaje = $_SESSION['mensaje_habitacion'] ?? null;
+unset($_SESSION['mensaje_habitacion']);
+$errorHabitacion = null;
+$formHabitacion = ['id' => '', 'numero' => '', 'tipo' => '', 'limpieza' => ''];
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($_POST['accion'] ?? '') === 'crear_habitacion') {
+    foreach ($formHabitacion as $campo => $valor) {
+        $dato = $_POST[$campo] ?? '';
+        $formHabitacion[$campo] = is_string($dato) ? $dato : '';
+    }
+
+    try {
+        $token = $_POST['token'] ?? null;
+        if (!isset($_SESSION['panel_token']) || !is_string($token) || !hash_equals($_SESSION['panel_token'], $token)) {
+            throw new InvalidArgumentException('La sesión expiró. Recargá la página e intentá de nuevo.');
+        }
+        $datos = array_map('enteroHabitacion', $formHabitacion);
+        if (in_array(false, $datos, true)) {
+            throw new InvalidArgumentException('Indicá un ID, un número, un tipo y un registro de limpieza válidos.');
+        }
+
+        guardarHabitacion($datos);
+        $_SESSION['mensaje_habitacion'] = ['ok', 'Habitación ' . $datos['numero'] . ' guardada correctamente.'];
+        header('Location: index.php#habitaciones-disponibles', true, 303);
+        exit;
+    } catch (InvalidArgumentException $error) {
+        $errorHabitacion = $error->getMessage();
+    } catch (Throwable $error) {
+        error_log($error->getMessage());
+        $oracle = explode("\n", $error->getMessage())[0];
+        $mensajes = [
+            'ORA-20010' => 'Los cuatro datos deben ser enteros positivos.',
+            'ORA-20011' => 'Ya existe una habitación con ese ID o número.',
+            'ORA-20012' => 'El tipo de habitación seleccionado ya no existe.',
+            'ORA-20013' => 'El registro de limpieza seleccionado ya no existe.',
+            'ORA-00054' => 'Otra operación está modificando las habitaciones. Intentá de nuevo.'
+        ];
+        $codigo = substr($oracle, 0, 9);
+        $errorHabitacion = $mensajes[$codigo] ?? ('Oracle no pudo guardar la habitación. ' . $oracle);
+    }
+}
+
+$tiposHabitacion = consultarPanel('SELECT tipo_habitacion_id, tipo_habitacion, capacidad, tarifa
+    FROM tipoHabitacion ORDER BY tipo_habitacion');
+$registrosLimpieza = consultarPanel('SELECT limpieza_id, estado_limpieza
+    FROM limpieza ORDER BY limpieza_id');
+
 $capacidad = null;
 
 if (isset($_GET['capacidad'])) {

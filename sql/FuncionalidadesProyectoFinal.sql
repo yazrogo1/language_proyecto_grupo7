@@ -12,7 +12,13 @@ CREATE OR REPLACE PACKAGE gestion_hotelera AS
     PROCEDURE mostrar_no_molestar(p_salida OUT SYS_REFCURSOR);
     PROCEDURE calcular_total_servicios(p_reserva_id IN NUMBER, p_total OUT NUMBER);
     PROCEDURE buscar_huespedes_con_balcon(p_salida OUT SYS_REFCURSOR);
-    
+
+    PROCEDURE agregar_habitacion (
+        p_habitacion_id     IN NUMBER,
+        p_numero_habitacion IN NUMBER,
+        p_tipo_habitacion   IN NUMBER,
+        p_limpieza_id       IN NUMBER
+    );
 END gestion_hotelera;
 /
 
@@ -30,7 +36,7 @@ CREATE OR REPLACE PACKAGE BODY gestion_hotelera AS
             WHERE REGEXP_LIKE(telefono, '^[0-9]{4}-[0-9]{4}$')
             ORDER BY usuario_id;
     END mostrar_telefonos_validos;
-    
+
     PROCEDURE mostrar_correos_personal (p_salida OUT SYS_REFCURSOR) IS
     BEGIN
         OPEN p_salida FOR
@@ -44,7 +50,7 @@ CREATE OR REPLACE PACKAGE BODY gestion_hotelera AS
             WHERE REGEXP_LIKE(u.correo, '^[A-Za-z0-9._%+-]+@hotel\.com$', 'i')
             ORDER BY u.usuario_id;
     END mostrar_correos_personal;
-    
+
     PROCEDURE mostrar_reservas_pendientes (p_salida OUT SYS_REFCURSOR) IS
     BEGIN
         OPEN p_salida FOR
@@ -61,7 +67,7 @@ CREATE OR REPLACE PACKAGE BODY gestion_hotelera AS
             WHERE REGEXP_LIKE(r.estado_reserva, '^en aprobaci[oó]n$', 'i')
             ORDER BY r.reserva_id;
     END mostrar_reservas_pendientes;
-    
+
     PROCEDURE buscar_habitaciones_por_capacidad (p_cantidad_personas IN NUMBER, p_salida OUT SYS_REFCURSOR) IS
     BEGIN
         IF p_cantidad_personas IS NULL
@@ -84,7 +90,7 @@ CREATE OR REPLACE PACKAGE BODY gestion_hotelera AS
               AND th.capacidad >= p_cantidad_personas
             ORDER BY th.tarifa, h.numero_habitacion;
     END buscar_habitaciones_por_capacidad;
-    
+
     PROCEDURE buscar_huespedes_con_balcon(p_salida OUT SYS_REFCURSOR) IS
     BEGIN
         OPEN p_salida FOR
@@ -98,7 +104,7 @@ CREATE OR REPLACE PACKAGE BODY gestion_hotelera AS
             '(^|[^[:alnum:]])balc[oó]n([^[:alnum:]]|$)','i')
         ORDER BY h.huespedes_id;
     END buscar_huespedes_con_balcon;
-    
+
     PROCEDURE mostrar_habitacion_disp(p_salida OUT SYS_REFCURSOR) IS
     BEGIN
         OPEN p_salida FOR
@@ -112,10 +118,10 @@ CREATE OR REPLACE PACKAGE BODY gestion_hotelera AS
             WHERE h.estado_habitacion = 'Disponible'
             ORDER BY h.numero_habitacion;
     END mostrar_habitacion_disp;
-    
+
     PROCEDURE mostrar_no_molestar(p_salida OUT SYS_REFCURSOR) IS
-    BEGIN 
-        OPEN p_salida FOR 
+    BEGIN
+        OPEN p_salida FOR
             SELECT h.numero_habitacion,
                    l.estado_limpieza,
                    l.comentarios
@@ -124,9 +130,9 @@ CREATE OR REPLACE PACKAGE BODY gestion_hotelera AS
             WHERE REGEXP_LIKE(l.comentarios, 'no molestar', 'i')
             ORDER BY h.numero_habitacion;
     END mostrar_no_molestar;
-    
+
     PROCEDURE calcular_total_servicios(p_reserva_id IN NUMBER, p_total OUT NUMBER) IS
-        CURSOR c_servicios IS 
+        CURSOR c_servicios IS
             SELECT ds.cantidad, se.precio_servicio
             FROM detalleServicio ds
             JOIN serviciosExtras se ON ds.servicio_id = se.servicio_id
@@ -137,27 +143,95 @@ CREATE OR REPLACE PACKAGE BODY gestion_hotelera AS
             p_total := p_total + (fila.cantidad * fila.precio_servicio);
         END LOOP;
     END calcular_total_servicios;
+
+    PROCEDURE agregar_habitacion (
+        p_habitacion_id     IN NUMBER,
+        p_numero_habitacion IN NUMBER,
+        p_tipo_habitacion   IN NUMBER,
+        p_limpieza_id       IN NUMBER
+    ) IS
+        v_existe NUMBER;
+    BEGIN
+        IF p_habitacion_id IS NULL OR p_habitacion_id < 1
+           OR p_habitacion_id <> TRUNC(p_habitacion_id)
+           OR p_numero_habitacion IS NULL OR p_numero_habitacion < 1
+           OR p_numero_habitacion <> TRUNC(p_numero_habitacion)
+           OR p_tipo_habitacion IS NULL OR p_tipo_habitacion < 1
+           OR p_tipo_habitacion <> TRUNC(p_tipo_habitacion)
+           OR p_limpieza_id IS NULL OR p_limpieza_id < 1
+           OR p_limpieza_id <> TRUNC(p_limpieza_id) THEN
+            RAISE_APPLICATION_ERROR(-20010, 'Los cuatro datos deben ser enteros positivos.');
+        END IF;
+
+        SELECT COUNT(*)
+        INTO v_existe
+        FROM tipoHabitacion
+        WHERE tipo_habitacion_id = p_tipo_habitacion;
+
+        IF v_existe = 0 THEN
+            RAISE_APPLICATION_ERROR(-20012, 'El tipo de habitacion no existe.');
+        END IF;
+
+        SELECT COUNT(*)
+        INTO v_existe
+        FROM limpieza
+        WHERE limpieza_id = p_limpieza_id;
+
+        IF v_existe = 0 THEN
+            RAISE_APPLICATION_ERROR(-20013, 'El registro de limpieza no existe.');
+        END IF;
+
+        -- El bloqueo evita que dos altas pasen al mismo tiempo el control de duplicados.
+        LOCK TABLE habitaciones IN SHARE ROW EXCLUSIVE MODE NOWAIT;
+
+        SELECT COUNT(*)
+        INTO v_existe
+        FROM habitaciones
+        WHERE habitacion_id = p_habitacion_id
+           OR numero_habitacion = p_numero_habitacion;
+
+        IF v_existe > 0 THEN
+            RAISE_APPLICATION_ERROR(-20011, 'Ya existe una habitacion con ese ID o numero.');
+        END IF;
+
+        INSERT INTO habitaciones (
+            habitacion_id, limpieza_id, tipo_habitacion_id,
+            numero_habitacion, estado_habitacion
+        ) VALUES (
+            p_habitacion_id, p_limpieza_id, p_tipo_habitacion,
+            p_numero_habitacion, 'Disponible'
+        );
+    END agregar_habitacion;
 END gestion_hotelera;
+/
+SHOW ERRORS PACKAGE gestion_hotelera
+SHOW ERRORS PACKAGE BODY gestion_hotelera
 
--- Pruebas
+-- Pruebas de lectura de los cursores del paquete
+VARIABLE habitaciones_disponibles REFCURSOR
+EXEC gestion_hotelera.mostrar_habitacion_disp(:habitaciones_disponibles)
+PRINT habitaciones_disponibles
 
-DECLARE
-    v_salida VARCHAR2(4000);
-BEGIN
-    gestion_hotelera.mostrar_habitacion_disp(v_salida);
-    DBMS_OUTPUT.PUT_LINE(v_salida);
-END;
-
-DECLARE
-    v_salida VARCHAR2(4000);
-BEGIN
-    gestion_hotelera.mostrar_no_molestar(v_salida);
-    DBMS_OUTPUT.PUT_LINE(v_salida);
-END;
+VARIABLE habitaciones_no_molestar REFCURSOR
+EXEC gestion_hotelera.mostrar_no_molestar(:habitaciones_no_molestar)
+PRINT habitaciones_no_molestar
 
 -- Triggers
 -- Se usa una secuencia para incrementar la ID del trigger
-CREATE SEQUENCE seq_auditoria START WITH 1 INCREMENT BY 1 NOCACHE;
+DECLARE
+    v_existe NUMBER;
+BEGIN
+    SELECT COUNT(*)
+      INTO v_existe
+      FROM user_sequences
+     WHERE sequence_name = 'SEQ_AUDITORIA';
+
+    IF v_existe = 0 THEN
+        EXECUTE IMMEDIATE
+            'CREATE SEQUENCE seq_auditoria START WITH 1 INCREMENT BY 1 NOCACHE';
+    END IF;
+END;
+/
 
 -- 1. Trigger para auditar usuarios eliminados
 CREATE OR REPLACE TRIGGER auditar_delete_usuario_trg
@@ -168,7 +242,7 @@ DECLARE
 BEGIN
     -- El NVL evita que sea nulo, si lo es lo reemplaza por 0
     v_personal_id := NVL(TO_NUMBER(SYS_CONTEXT('USERENV', 'CLIENT_IDENTIFIER')),0);
-    
+
     INSERT INTO auditoria (auditoria_id, personal_id, tabla_afectada, fecha_evento, descripcion, accion)
     VALUES (
         seq_auditoria.NEXTVAL,
@@ -179,8 +253,10 @@ BEGIN
         'DELETE'
     );
 END;
+/
 
--- Prueba
+-- Prueba manual del trigger (ejecutar solo con datos de prueba)
+/*
 EXEC DBMS_SESSION.SET_IDENTIFIER('1');
 
 delete from usuario where usuario_id = 9;
@@ -192,7 +268,7 @@ commit;
 SELECT * FROM usuario where usuario_id = 10;
 
 SELECT * FROM auditoria;
-/
+*/
 
 -- 2. Trigger de fechas
 CREATE OR REPLACE TRIGGER trg_validar_fechas_reserva
@@ -205,8 +281,7 @@ BEGIN
     END IF;
 END;
 /
-SHOW ERRORS TRIGGER trg_validar_fechas_reserva;
-/
+SHOW ERRORS TRIGGER trg_validar_fechas_reserva
 
 -- 3. Trigger de pagos
 CREATE OR REPLACE TRIGGER trg_validar_monto_pago
@@ -219,8 +294,7 @@ BEGIN
     END IF;
 END;
 /
-SHOW ERRORS TRIGGER trg_validar_monto_pago;
-/
+SHOW ERRORS TRIGGER trg_validar_monto_pago
 
 -- 4. Trigger de automatización de asginaciones
 CREATE OR REPLACE TRIGGER automatizar_asignacion_trg
@@ -231,19 +305,19 @@ DECLARE
 BEGIN
     -- El NVL evita que sea nulo, si lo es lo reemplaza por 0
     v_personal_id := NVL(TO_NUMBER(SYS_CONTEXT('USERENV', 'CLIENT_IDENTIFIER')),0);
-    
+
     IF :NEW.estado_reserva = 'Aprobada' AND :OLD.estado_reserva != 'Aprobada' THEN
         UPDATE habitaciones
         SET estado_habitacion = 'Ocupada'
         WHERE habitacion_id = :NEW.habitacion_id;
     END IF;
-    
+
     IF :NEW.estado_reserva = 'Negada' AND :OLD.estado_reserva = 'Aprobada' THEN
         UPDATE habitaciones
         SET estado_habitacion = 'Disponible'
         WHERE habitacion_id = :NEW.habitacion_id;
     END IF;
-    
+
     INSERT INTO auditoria (auditoria_id, personal_id, tabla_afectada, fecha_evento, descripcion, accion)
     VALUES (
         seq_auditoria.NEXTVAL,
@@ -254,9 +328,10 @@ BEGIN
         'UPDATE'
     );
 END;
+/
 
--- Prueba
-
+-- Prueba manual del trigger (ejecutar solo con datos de prueba)
+/*
 EXEC DBMS_SESSION.SET_IDENTIFIER('1');
 
 update reservacion
@@ -271,7 +346,7 @@ SELECT * FROM reservacion WHERE reserva_id = 5;
 SELECT * FROM habitaciones WHERE habitacion_id = 6;
 
 SELECT * FROM auditoria;
-/
+*/
 
 -- 5. Trigger para detectar cambios de reserva
 CREATE OR REPLACE TRIGGER auditar_cambios_reserva_trg
@@ -300,8 +375,8 @@ BEGIN
 END;
 /
 
--- Prueba
-
+-- Prueba manual del trigger (ejecutar solo con datos de prueba)
+/*
 EXEC DBMS_SESSION.SET_IDENTIFIER('1');
 
 UPDATE reservacion
@@ -315,6 +390,7 @@ COMMIT;
 
 SELECT * FROM reservacion WHERE reserva_id = 5;
 SELECT * FROM auditoria ORDER BY auditoria_id DESC;
+*/
 
 -- 6. Trigger para detectar eliminacion de algun servicio extra
 CREATE OR REPLACE TRIGGER auditar_eliminacion_servicio_extra_trg
@@ -340,8 +416,10 @@ BEGIN
         'DELETE'
     );
 END;
+/
 
--- Prueba
+-- Prueba manual del trigger (ejecutar solo con datos de prueba)
+/*
 INSERT INTO serviciosExtras (servicio_id, nombre_servicio, precio_servicio, descripcion_servicio)
 VALUES (99, 'Servicio Prueba', 25.00, 'Servicio temporal para validar trigger de auditoria');
 COMMIT;
@@ -359,4 +437,4 @@ SELECT * FROM serviciosExtras WHERE servicio_id = 99;
 SELECT * FROM auditoria;
 
 COMMIT;
-/
+*/
