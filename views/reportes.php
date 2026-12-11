@@ -1,0 +1,7 @@
+<?php require_once __DIR__.'/layout.php'; hotel_start('Reportes','reportes'); ?>
+
+<section class="stats-grid"><?php stat_card('Reportes disponibles','—','Catálogo');stat_card('Generados hoy','—','Actividad');stat_card('Reservas del mes','—','Indicador');stat_card('Ocupación','—','Porcentaje','tone-teal'); ?></section>
+<section class="panel"><div class="panel-heading"><div><h2>Generación de reportes</h2><p>Seleccione un tipo y rango de fechas para preparar el reporte.</p></div></div><form class="form-grid" method="get"><label>Tipo de reporte<select name="tipo"><option>Ocupación</option><option>Reservas</option><option>Ingresos</option><option>Limpieza</option><option>Servicios extras</option></select></label><label>Desde<input type="date" name="desde"></label><label>Hasta<input type="date" name="hasta"></label><label>Formato<select name="formato"><option>Vista web</option><option>PDF</option><option>Excel</option></select></label><div class="form-actions"><button class="btn">Preparar reporte</button><button class="btn secondary" type="reset">Limpiar</button></div></form></section>
+<section class="panel"><div class="panel-heading"><h2>Resultados del reporte</h2><span class="tag">Salida pendiente</span></div><div class="table-wrap"><table><thead><tr><th>Periodo</th><th>Tipo</th><th>Generado por</th><th>Fecha</th><th>Acción</th></tr></thead><tbody><?php table_empty(5); ?></tbody></table></div></section>
+
+<?php hotel_end(); ?>

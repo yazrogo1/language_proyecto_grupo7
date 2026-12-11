@@ -1,0 +1,6 @@
+<?php require_once __DIR__.'/layout.php'; hotel_start('Auditoría','auditoria'); ?>
+
+<section class="stats-grid"><?php stat_card('Eventos registrados','—','Historial');stat_card('Hoy','—','Actividad');stat_card('Usuarios activos','—','Sesiones');stat_card('Alertas','—','Revisión','tone-orange'); ?></section>
+<section class="panel"><div class="panel-heading"><div><h2>Registro de auditoría</h2><p>Seguimiento de acciones realizadas en el sistema.</p></div><span class="tag">Solo consulta</span></div><form class="filters" method="get"><input name="usuario" placeholder="Filtrar por usuario"><select name="evento"><option>Todos los eventos</option><option>Inicio de sesión</option><option>Creación</option><option>Edición</option><option>Consulta</option></select><label>Desde<input type="date" name="desde"></label><label>Hasta<input type="date" name="hasta"></label><button class="btn secondary">Filtrar</button></form><div class="table-wrap"><table><thead><tr><th>Fecha y hora</th><th>Usuario</th><th>Evento</th><th>Módulo</th><th>Detalle</th><th>IP</th></tr></thead><tbody><?php table_empty(6); ?></tbody></table></div></section>
+
+<?php hotel_end(); ?>

@@ -1,0 +1,9 @@
+<?php require_once __DIR__.'/layout.php'; hotel_start('Reservas','reservas'); ?>
+
+<section class="stats-grid"><?php stat_card('Reservas totales','—','Registros');stat_card('Llegadas hoy','—','Check-in');stat_card('Salidas hoy','—','Check-out');stat_card('Pendientes','—','Por confirmar','tone-orange'); ?></section>
+<section class="panel"><div class="panel-heading"><div><h2>Listado de reservas</h2><p>Consulta y seguimiento de reservaciones.</p></div><button class="btn" type="button">＋ Nueva reserva</button></div>
+<form class="filters" method="get"><input name="buscar" placeholder="Buscar código o huésped"><select name="estado"><option>Todos los estados</option><option>Pendiente</option><option>Confirmada</option><option>Cancelada</option></select><button class="btn secondary">Filtrar</button></form>
+<div class="table-wrap"><table><thead><tr><th>Código</th><th>Huésped</th><th>Habitación</th><th>Entrada</th><th>Salida</th><th>Estado</th><th>Acciones</th></tr></thead><tbody><?php table_empty(7); ?></tbody></table></div></section>
+<section class="panel"><div class="panel-heading"><h2>Formulario de reserva</h2><span class="tag">Preparado para backend</span></div><form class="form-grid" method="post"><label>Huésped<select name="huesped_id"><option value="">Seleccionar huésped</option></select></label><label>Habitación<select name="habitacion_id"><option value="">Seleccionar habitación</option></select></label><label>Fecha de entrada<input type="date" name="fecha_entrada"></label><label>Fecha de salida<input type="date" name="fecha_salida"></label><label>Personas<input type="number" name="personas" min="1"></label><label>Estado<select name="estado"><option>Pendiente</option><option>Confirmada</option></select></label><div class="form-actions"><button class="btn" type="submit">Enviar formulario</button><button class="btn secondary" type="reset">Limpiar</button></div></form></section>
+
+<?php hotel_end(); ?>

@@ -1,0 +1,7 @@
+<?php require_once __DIR__.'/layout.php'; hotel_start('Huéspedes','huespedes'); ?>
+
+<section class="stats-grid"><?php stat_card('Huéspedes registrados','—','Total');stat_card('Nuevos este mes','—','Ingresos recientes');stat_card('Con reserva activa','—','Actualmente alojados');stat_card('Perfiles pendientes','—','Revisión','tone-orange'); ?></section>
+<section class="panel"><div class="panel-heading"><div><h2>Gestión de huéspedes</h2><p>Listado de clientes registrados.</p></div><button class="btn" type="button">＋ Nuevo huésped</button></div><form class="filters" method="get"><input name="buscar" placeholder="Nombre, identificación o correo"><button class="btn secondary">Buscar</button></form><div class="table-wrap"><table><thead><tr><th>ID</th><th>Nombre completo</th><th>Identificación</th><th>Correo</th><th>Teléfono</th><th>Acciones</th></tr></thead><tbody><?php table_empty(6); ?></tbody></table></div></section>
+<section class="panel"><div class="panel-heading"><h2>Formulario de huésped</h2><span class="tag">Campos de vista</span></div><form class="form-grid" method="post"><label>Nombre<input name="nombre" required></label><label>Apellido<input name="apellido" required></label><label>Identificación<input name="identificacion"></label><label>Correo<input type="email" name="correo"></label><label>Teléfono<input name="telefono"></label><label>País<input name="pais"></label><div class="form-actions"><button class="btn">Enviar formulario</button><button class="btn secondary" type="reset">Limpiar</button></div></form></section>
+
+<?php hotel_end(); ?>
